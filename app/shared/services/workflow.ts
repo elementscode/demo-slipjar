@@ -1,4 +1,4 @@
-import { sql, tx, File, ForbiddenError, NotFoundError, ValidationError } from "@elements/app";
+import { File, ForbiddenError, NotFoundError, ValidationError, db } from "@elements/app";
 import { Category, CATEGORIES, parseAmount } from "#app/shared/format";
 import { requireUser, requireApprover, CurrentUser } from "#app/shared/services/auth";
 import {
@@ -88,17 +88,17 @@ export function addExpense(form: ExpenseForm): Expense[] {
   let { amountCents } = validateExpense(form);
   let receipt = form.receipt!;
 
-  tx(() => {
-    let row = sql<{ id: string }>(`
+  db.tx(() => {
+    let row = db.query<{ id: string }>`
       insert into receipts (userId, name, contentType, size, data)
            values (${user.id}, ${receipt.name}, ${receipt.contentType}, ${receipt.size}, ${receipt.data})
         returning id
-    `).firstOrThrow("receipt insert returned no row");
+    `.firstOrThrow("receipt insert returned no row");
 
-    sql(`
+    db.query`
       insert into expenses (userId, receiptId, spentOn, merchant, amountCents, category, note)
            values (${user.id}, ${row.id}, ${form.spentOn}::date, ${form.merchant.trim()}, ${amountCents}, ${form.category}::expenseCategory, ${form.note.trim()})
-    `);
+    `;
   });
 
   return unfiledExpenses(user.id);
@@ -112,7 +112,7 @@ export function addExpense(form: ExpenseForm): Expense[] {
 export function deleteExpense(expenseId: string): Expense[] {
   let user = requireUser();
 
-  sql(`delete from expenses where id = ${expenseId} and userId = ${user.id} and reportId is null`);
+  db.query`delete from expenses where id = ${expenseId} and userId = ${user.id} and reportId is null`;
 
   return unfiledExpenses(user.id);
 }
@@ -134,16 +134,16 @@ export function createReport(title: string, expenseIds: string[]): string {
     throw new ValidationError("Pick at least one expense.");
   }
 
-  let id = tx(() => {
-    let report = sql<{ id: string }>(`
+  let id = db.tx(() => {
+    let report = db.query<{ id: string }>`
       insert into reports (userId, title) values (${user.id}, ${name}) returning id
-    `).firstOrThrow("report insert returned no row");
+    `.firstOrThrow("report insert returned no row");
 
-    let moved = sql<{ id: string }>(`
+    let moved = db.query<{ id: string }>`
       update expenses set reportId = ${report.id}
        where id = any(${expenseIds}::uuid[]) and userId = ${user.id} and reportId is null
       returning id
-    `).all();
+    `.all();
 
     if (moved.length === 0) {
       throw new ValidationError("Those expenses are already on a report.");
@@ -184,10 +184,10 @@ export function attachExpenses(reportId: string, expenseIds: string[]): ReportDe
 
   ownedReportOrThrow(user, reportId);
 
-  sql(`
+  db.query`
     update expenses set reportId = ${reportId}
      where id = any(${expenseIds}::uuid[]) and userId = ${user.id} and reportId is null
-  `);
+  `;
 
   broadcastReport(reportId);
 
@@ -204,7 +204,7 @@ export function detachExpense(reportId: string, expenseId: string): ReportDetail
 
   ownedReportOrThrow(user, reportId);
 
-  sql(`update expenses set reportId = null where id = ${expenseId} and reportId = ${reportId}`);
+  db.query`update expenses set reportId = null where id = ${expenseId} and reportId = ${reportId}`;
 
   broadcastReport(reportId);
 
@@ -224,7 +224,7 @@ export function deleteReport(reportId: string) {
     throw new ForbiddenError("Only a draft can be deleted.");
   }
 
-  sql(`delete from reports where id = ${reportId}`);
+  db.query`delete from reports where id = ${reportId}`;
 }
 
 /** @rpc */
@@ -236,14 +236,14 @@ export function submitReport(reportId: string): ReportDetail {
     throw new ValidationError("Add at least one expense before you submit.");
   }
 
-  tx(() => {
-    sql(`
+  db.tx(() => {
+    db.query`
       update reports
          set status = 'submitted', submittedAt = now(), decidedAt = null, decidedBy = null
        where id = ${reportId}
-    `);
+    `;
 
-    sql(`insert into reportEvents (reportId, userId, kind) values (${reportId}, ${user.id}, 'submitted')`);
+    db.query`insert into reportEvents (reportId, userId, kind) values (${reportId}, ${user.id}, 'submitted')`;
 
     new NotifyApproversJob({ reportId }).schedule();
   });
@@ -275,24 +275,24 @@ export function decideReport(reportId: string, decision: "approved" | "returned"
     throw new ValidationError("Say what needs to change before sending it back.");
   }
 
-  tx(() => {
+  db.tx(() => {
     // The status guard makes two approvers deciding at once safe: the second
     // update matches nothing.
-    let updated = sql<{ id: string }>(`
+    let updated = db.query<{ id: string }>`
       update reports
          set status = ${decision}::reportStatus, decidedAt = now(), decidedBy = ${user.id}
        where id = ${reportId} and status = 'submitted'
       returning id
-    `).first();
+    `.first();
 
     if (!updated) {
       throw new ForbiddenError("This report is no longer waiting for approval.");
     }
 
-    sql(`
+    db.query`
       insert into reportEvents (reportId, userId, kind, comment)
            values (${reportId}, ${user.id}, ${decision}::reportEventKind, ${note})
-    `);
+    `;
 
     new NotifyEmployeeJob({ reportId }).schedule();
   });

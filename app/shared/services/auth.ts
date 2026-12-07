@@ -1,4 +1,4 @@
-import { sql, session, AuthError, ForbiddenError } from "@elements/app";
+import { session, AuthError, ForbiddenError, db } from "@elements/app";
 import { Role } from "#app/shared/format";
 
 export interface CurrentUser {
@@ -25,7 +25,7 @@ export function currentUser(): CurrentUser | undefined {
     return undefined;
   }
 
-  return sql<CurrentUser>(`select id, name, email, role from users where id = ${userId}`).first();
+  return db.query<CurrentUser>`select id, name, email, role from users where id = ${userId}`.first();
 }
 
 export function requireUser(): CurrentUser {
@@ -56,11 +56,11 @@ export function signin(form: SigninForm) {
     throw new AuthError("Enter your email and password.");
   }
 
-  let user = sql<CurrentUser>(`
+  let user = db.query<CurrentUser>`
     select id, name, email, role from users
      where email = ${address}
        and passwordHash = crypt(${form.password}, passwordHash)
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError("That email and password do not match.");

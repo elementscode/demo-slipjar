@@ -1,5 +1,5 @@
 import "./style.css";
-import { sql } from "@elements/app";
+import { db } from "@elements/app";
 import type { Listener } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import { Button } from "@elements/ui/button";
@@ -35,7 +35,7 @@ export interface Totals {
 export function loadTotals(month: string): Totals {
   let start = `${month}-01`;
 
-  let byCategory = sql<TotalsRow>(`
+  let byCategory = db.query<TotalsRow>`
     select c.category::text as key,
            ''::text as label,
            coalesce(sum(e.amountCents) filter (where r.status = 'approved'), 0)::int as approvedCents,
@@ -49,13 +49,13 @@ export function loadTotals(month: string): Totals {
       left join reports r on r.id = e.reportId and r.status in ('approved', 'submitted')
      group by c.category
      order by approvedCents desc, c.category
-  `).all();
+  `.all();
 
   for (let row of byCategory) {
     row.label = CATEGORY_LABELS[row.key as Category];
   }
 
-  let byPerson = sql<TotalsRow>(`
+  let byPerson = db.query<TotalsRow>`
     select u.id::text as key,
            u.name as label,
            coalesce(sum(e.amountCents) filter (where r.status = 'approved'), 0)::int as approvedCents,
@@ -68,16 +68,16 @@ export function loadTotals(month: string): Totals {
        and e.spentOn < (${start}::date + interval '1 month')
      group by u.id, u.name
      order by approvedCents desc, u.name
-  `).all();
+  `.all();
 
-  let approvedReports = sql<{ n: number }>(`
+  let approvedReports = db.query<{ n: number }>`
     select count(distinct r.id)::int as n
       from reports r
       join expenses e on e.reportId = r.id
      where r.status = 'approved'
        and e.spentOn >= ${start}::date
        and e.spentOn < (${start}::date + interval '1 month')
-  `).firstOrThrow().n;
+  `.firstOrThrow().n;
 
   return {
     month,

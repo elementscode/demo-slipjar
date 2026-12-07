@@ -1,4 +1,4 @@
-import { sql, session, File } from "@elements/app";
+import { session, File, db } from "@elements/app";
 import { Role, Category } from "#app/shared/format";
 import { ExpenseForm } from "#app/shared/services/workflow";
 
@@ -7,11 +7,11 @@ export function makeUser(name: string, role: Role = "employee"): { id: string; n
   // A random suffix, so parallel test files never insert the same unique email.
   let email = `${name.toLowerCase().replace(/\s+/g, ".")}.${crypto.randomUUID().slice(0, 8)}@fixture.test`;
 
-  return sql<{ id: string; name: string; email: string }>(`
+  return db.query<{ id: string; name: string; email: string }>`
     insert into users (email, name, role, passwordHash)
          values (${email}, ${name}, ${role}::userRole, crypt('pw', genSalt('bf', 4)))
       returning id, name, email
-  `).firstOrThrow("user insert returned no row");
+  `.firstOrThrow("user insert returned no row");
 }
 
 export function signInAs(user: { id: string; name: string }, role: Role = "employee") {

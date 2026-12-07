@@ -1,4 +1,4 @@
-import { Channel, sql } from "@elements/app";
+import { Channel, sql, db } from "@elements/app";
 import { Category, ReportStatus } from "#app/shared/format";
 
 export interface ReportSummary {
@@ -49,7 +49,7 @@ export interface ReportDetail {
  */
 export const reportUpdates = new Channel<ReportSummary>("reportUpdates");
 
-const SUMMARY = sql.raw(`
+const SUMMARY = sql`
   select r.id,
          r.userId,
          owner.name as ownerName,
@@ -77,9 +77,9 @@ const SUMMARY = sql.raw(`
        order by ev.createdAt desc, ev.id desc
        limit 1
     ) decision on true
-`);
+`;
 
-const EXPENSE = sql.raw(`
+const EXPENSE = sql`
   select e.id,
          e.reportId,
          to_char(e.spentOn, 'YYYY-MM-DD') as spentOn,
@@ -90,49 +90,49 @@ const EXPENSE = sql.raw(`
          case when rc.id is null then '' else '/receipts/' || rc.id || '/' || rc.hash end as receiptUrl
     from expenses e
     left join receipts rc on rc.id = e.receiptId
-`);
+`;
 
 export function findReport(id: string): ReportSummary | undefined {
-  return sql<ReportSummary>(`${SUMMARY} where r.id = ${id}`).first();
+  return db.query<ReportSummary>`${SUMMARY} where r.id = ${id}`.first();
 }
 
 export function reportsFor(userId: string): ReportSummary[] {
-  return sql<ReportSummary>(`${SUMMARY} where r.userId = ${userId} order by r.createdAt desc, r.id desc`).all();
+  return db.query<ReportSummary>`${SUMMARY} where r.userId = ${userId} order by r.createdAt desc, r.id desc`.all();
 }
 
 export function reportsAwaitingApproval(): ReportSummary[] {
-  return sql<ReportSummary>(`${SUMMARY} where r.status = 'submitted' order by r.submittedAt asc`).all();
+  return db.query<ReportSummary>`${SUMMARY} where r.status = 'submitted' order by r.submittedAt asc`.all();
 }
 
 export function reportsRecentlyDecided(limit: number): ReportSummary[] {
-  return sql<ReportSummary>(`
+  return db.query<ReportSummary>`
     ${SUMMARY}
     where r.status in ('approved', 'returned')
     order by r.decidedAt desc
     limit ${limit}
-  `).all();
+  `.all();
 }
 
 export function unfiledExpenses(userId: string): Expense[] {
-  return sql<Expense>(`
+  return db.query<Expense>`
     ${EXPENSE}
     where e.userId = ${userId} and e.reportId is null
     order by e.spentOn desc, e.id desc
-  `).all();
+  `.all();
 }
 
 export function reportExpenses(reportId: string): Expense[] {
-  return sql<Expense>(`${EXPENSE} where e.reportId = ${reportId} order by e.spentOn, e.id`).all();
+  return db.query<Expense>`${EXPENSE} where e.reportId = ${reportId} order by e.spentOn, e.id`.all();
 }
 
 export function reportEvents(reportId: string): ReportEvent[] {
-  return sql<ReportEvent>(`
+  return db.query<ReportEvent>`
     select ev.id, ev.kind, ev.comment, u.name as userName, ev.createdAt
       from reportEvents ev
       join users u on u.id = ev.userId
      where ev.reportId = ${reportId}
      order by ev.createdAt, ev.id
-  `).all();
+  `.all();
 }
 
 export function broadcastReport(id: string) {

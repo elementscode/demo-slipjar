@@ -1,4 +1,4 @@
-import { test, equal, assert, sql, ForbiddenError } from "@elements/app";
+import { test, equal, assert, ForbiddenError, db } from "@elements/app";
 import { makeUser, signInAs, expenseForm } from "#app/shared/fixtures";
 import { addExpense, createReport, submitReport } from "#app/shared/services/workflow";
 import { reportsAwaitingApproval } from "#app/shared/services/reports";
@@ -14,7 +14,7 @@ test("queue", () => {
     createReport("Still a draft", [addExpense(expenseForm())[0].id]);
     submitReport(newer);
     submitReport(older);
-    sql(`update reports set submittedAt = now() - interval '2 days' where id = ${older}`);
+    db.query`update reports set submittedAt = now() - interval '2 days' where id = ${older}`;
 
     let queued = reportsAwaitingApproval().filter((r) => r.userId === ada.id);
     equal(queued.map((r) => r.title), ["Older", "Newer"]);

@@ -1,4 +1,4 @@
-import { test, equal, assert, errorf, sql, session, ValidationError, ForbiddenError, AuthError } from "@elements/app";
+import { test, equal, assert, errorf, session, ValidationError, ForbiddenError, AuthError, db } from "@elements/app";
 import { makeUser, signInAs, expenseForm, receiptFile } from "#app/shared/fixtures";
 import {
   addExpense,
@@ -22,11 +22,11 @@ async function throwsA(kind: Function, fn: () => Promise<unknown> | unknown): Pr
 }
 
 function jobCount(path: string, reportId: string): number {
-  return sql<{ n: number }>(`
+  return db.query<{ n: number }>`
     select count(*)::int as n
     from elements.jobs
     where path like ${"%" + path + "%"} and fields->>'reportId' = ${reportId}
-  `).firstOrThrow().n;
+  `.firstOrThrow().n;
 }
 
 test("workflow", () => {
@@ -73,7 +73,7 @@ test("workflow", () => {
 
     signInAs(ben);
     deleteExpense(expense.id);
-    equal(sql(`select 1 from expenses where id = ${expense.id}`).all().length, 1);
+    equal(db.query`select 1 from expenses where id = ${expense.id}`.all().length, 1);
 
     signInAs(ada);
     equal(deleteExpense(expense.id).length, 0);

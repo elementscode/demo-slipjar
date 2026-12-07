@@ -1,4 +1,4 @@
-import { Job, email, sql } from "@elements/app";
+import { Job, email, db } from "@elements/app";
 import ReportDecidedEmail from "#app/emails/report-decided";
 import { findReport } from "#app/shared/services/reports";
 
@@ -17,7 +17,7 @@ export class NotifyEmployeeJob extends Job<NotifyEmployeeJobFields> {
       return;
     }
 
-    let owner = sql<{ email: string }>(`select email from users where id = ${report.userId}`).firstOrThrow("report owner missing");
+    let owner = db.query<{ email: string }>`select email from users where id = ${report.userId}`.firstOrThrow("report owner missing");
     let verb = report.status === "approved" ? "approved" : "sent back";
 
     email({

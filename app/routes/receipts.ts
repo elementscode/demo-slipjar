@@ -1,4 +1,4 @@
-import { Request, Response, sql, NotFoundError } from "@elements/app";
+import { Request, Response, NotFoundError, db } from "@elements/app";
 import { requireUser } from "#app/shared/services/auth";
 import { RECEIPT_TYPES } from "#app/shared/services/workflow";
 
@@ -18,9 +18,9 @@ const YEAR = 31536000;
 export default function serveReceipt(req: Request, res: Response) {
   let user = requireUser();
 
-  let receipt = sql<ReceiptBytes>(`
+  let receipt = db.query<ReceiptBytes>`
     select userId, contentType, hash, data from receipts where id = ${req.params.id}
-  `).first();
+  `.first();
 
   if (!receipt || receipt.hash !== req.params.hash || (receipt.userId !== user.id && user.role !== "approver")) {
     throw new NotFoundError("receipt not found");
