@@ -1,12 +1,10 @@
 ![Expense reports with receipt photos, built by Claude Code on Elements: the approver's queue with reports waiting for a decision, how long each has waited, and recently decided reports marked Approved or Sent back.](https://elements.dev/demos/01a0f3fa-0bc6-7b70-8739-3a0d9aa1467b/poster?v=d36d012f7f48)
 
-# Expense reports with receipt photos, built by Claude Code on Elements
+# Build your own expense report app
 
-> Slipjar is a full-stack app built with Claude Code on Elements.
+This repo is an finished expense report app, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Expenses with receipt photos, reports that approvers approve or send back with a comment, monthly totals, and email, all live.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f3fa-0bc6-7b70-8739-3a0d9aa1467b) has the prompt that built this app.
+Expenses with receipt photos, reports that approvers approve or send back with a comment, monthly totals, and email, all live. The [demo page](https://elements.dev/demos/01a0f3fa-0bc6-7b70-8739-3a0d9aa1467b) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
